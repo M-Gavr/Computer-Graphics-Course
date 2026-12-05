@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лаб. №3 — Базовые растровые алгоритмы</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #eef0f4;
+    color: #1c1c1e;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ---------- Боковая панель ---------- */
+  #sidebar {
+    width: 330px;
+    flex-shrink: 0;
+    background: #fff;
+    padding: 16px 18px 24px;
+    overflow-y: auto;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    box-shadow: 2px 0 10px rgba(0,0,0,.06);
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .subtitle { font-size: 12px; color: #6b6b70; margin: 0 0 10px; }
+  h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #6b6b70;
+    margin: 18px 0 6px;
+  }
+  label { display: block; font-size: 12px; color: #3a3a40; }
+  input[type=number] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #ccd0d5;
+    border-radius: 6px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 13px;
+    margin-top: 2px;
+  }
+  input[type=number]:focus { outline: none; border-color: #1e88e5; }
+  .row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .row > * { flex: 1; min-width: 0; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 4px 0; cursor: pointer; }
+
+  .algo {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #dcdee3;
+    border-radius: 9px;
+    padding: 7px 8px 7px 10px;
+    margin-bottom: 6px;
+  }
+  .algo .dot { width: 12px; height: 12px; border-radius: 3px; }
+  .algo .name { font-size: 13px; font-weight: 600; }
+  .algo .name small { display: block; font-weight: 400; color: #6b6b70; font-size: 11px; margin-top: 1px; }
+
+  button {
+    padding: 7px 12px;
+    border: none;
+    border-radius: 7px;
+    background: #1e88e5;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s;
+    white-space: nowrap;
+  }
+  button:hover { background: #1565c0; }
+  button.secondary { background: #eceff1; color: #1c1c1e; }
+  button.secondary:hover { background: #dfe4e7; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btns button { flex: 1; }
+
+  /* ---------- Основная область ---------- */
+  #main {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    flex-shrink: 0;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    padding: 12px 14px;
+  }
+  #toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  #toolbar input[type=range] { width: 160px; }
+  #zoomLabel { font-family: ui-monospace, Menlo, Consolas, monospace; min-width: 64px; }
+  #cursorInfo { margin-left: auto; font-family: ui-monospace, Menlo, Consolas, monospace; color: #3a3a40; }
+  #canvasWrap { padding: 0; overflow: hidden; }
+  #canvas { display: block; width: 100%; height: 62vh; min-height: 360px; cursor: crosshair; touch-action: none; }
+  .hint { font-size: 11px; color: #6b6b70; margin-top: 6px; }
+
+  #output h3 { font-size: 14px; margin: 0 0 6px; }
+  #output .formula {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: #f5f6f8;
+    border-radius: 6px;
+    padding: 8px 10px;
+    white-space: pre-wrap;
+    margin: 6px 0 10px;
+  }
+  #output p { font-size: 13px; line-height: 1.45; margin: 4px 0; }
+  .tableWrap { max-height: 360px; overflow: auto; border: 1px solid #e3e6ea; border-radius: 6px; }
+  table { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; width: 100%; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #f5f6f8; text-align: right; font-weight: 600; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.hl td { background: #fff8e1; }
+
+  details { font-size: 13px; line-height: 1.45; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  details p, details li { font-size: 13px; }
+
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    #sidebar { width: 100%; height: auto; position: static; }
+    #canvas { height: 55vh; }
+  }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <h1>Базовые растровые алгоритмы</h1>
+  <p class="subtitle">Лабораторная работа №3, компьютерная графика</p>
+
+  <h2>Отрезок P₁P₂</h2>
+  <div class="row">
+    <label>x₁<input type="number" id="x1" value="-6" step="1"></label>
+    <label>y₁<input type="number" id="y1" value="-3" step="1"></label>
+  </div>
+  <div class="row">
+    <label>x₂<input type="number" id="x2" value="9" step="1"></label>
+    <label>y₂<input type="number" id="y2" value="4" step="1"></label>
+  </div>
+
+  <h2>Окружность</h2>
+  <div class="row">
+    <label>x<sub>c</sub><input type="number" id="xc" value="0" step="1"></label>
+    <label>y<sub>c</sub><input type="number" id="yc" value="0" step="1"></label>
+    <label>R<input type="number" id="rad" value="8" step="1" min="0"></label>
+  </div>
+
+  <h2>Алгоритмы</h2>
+  <div id="algoList"></div>
+
+  <h2>Отображение</h2>
+  <label class="check"><input type="checkbox" id="optOverlay"> Накладывать построения (не стирать предыдущие)</label>
+  <label class="check"><input type="checkbox" id="optIdeal" checked> Показывать идеальную фигуру</label>
+  <label class="check"><input type="checkbox" id="optCenters"> Показывать центры пикселей</label>
+
+  <h2>Прочее</h2>
+  <div class="btns">
+    <button class="secondary" id="btnClear">Очистить</button>
+    <button class="secondary" id="btnBench">Замер времени</button>
+  </div>
+  <p class="hint">
+    Мышь: перетаскивание — сдвиг, колесо — масштаб.<br>
+    Клик — точка P₁, Shift+клик — P₂, Ctrl/Alt+клик — центр окружности.
+  </p>
+</aside>
+
+<main id="main">
+  <div class="card" id="toolbar">
+    <span>Масштаб:</span>
+    <button class="secondary" id="zoomOut" title="Уменьшить">−</button>
+    <input type="range" id="zoom" min="2" max="80" step="1" value="24">
+    <button class="secondary" id="zoomIn" title="Увеличить">+</button>
+    <span id="zoomLabel">24 px/ед.</span>
+    <button class="secondary" id="btnFit">Вписать</button>
+    <button class="secondary" id="btnHome">Начало координат</button>
+    <span id="cursorInfo">—</span>
+  </div>
+
+  <div class="card" id="canvasWrap">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="card" id="output">
+    <h3>Выберите алгоритм слева</h3>
+    <p>После построения здесь появятся формулы, пошаговая таблица вычислений и время работы.</p>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Как целочисленные координаты привязаны к сетке</summary>
+      <ul>
+        <li>Пиксель с целыми координатами <b>(x, y)</b> — это клетка сетки, <b>центр</b> которой находится в точке (x, y).
+          Клетка занимает квадрат [x − ½, x + ½] × [y − ½, y + ½].</li>
+        <li>Поэтому линии сетки проходят по <b>полуцелым</b> координатам (x ± ½), а оси координат и подписи — через центры клеток.
+          Ось X идёт вправо, ось Y — <b>вверх</b> (как в математике, а не как на экране).</li>
+        <li>Растеризация — это выбор клеток, центры которых ближе всего к идеальной фигуре.
+          Включите «Показывать центры пикселей» и «Показывать идеальную фигуру», чтобы увидеть, как центры выбранных клеток отстоят от идеальной линии не более чем на ½.</li>
+        <li>Перевод в экранные координаты: X<sub>экр</sub> = X<sub>0</sub> + x·s, Y<sub>экр</sub> = Y<sub>0</sub> − y·s, где s — масштаб (px на единицу), (X<sub>0</sub>, Y<sub>0</sub>) — экранное положение начала координат.</li>
+      </ul>
+    </details>
+  </div>
+</main>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ *  1. АЛГОРИТМЫ
+ *  Каждая функция возвращает массив пикселей [x, y] (у Ву — [x, y, яркость]).
+ *  Необязательный аргумент trace = { info: [], head: [], rows: [] } заполняется
+ *  промежуточными вычислениями для таблицы. При замере времени trace = null.
+ * ===================================================================== */
+
+const MAX_TRACE_ROWS = 2000;
+const fmt = v => Number.isInteger(v) ? String(v) : v.toFixed(3);
+const push = (trace, row) => { if (trace && trace.rows.length < MAX_TRACE_ROWS) trace.rows.push(row); };
+
+// ---------- 1. Пошаговый алгоритм ----------
+// y = k·x + b, шаг 1 по оси с большим приращением, вторая координата округляется.
+function stepLine(x1, y1, x2, y2, trace = null) {
+  const pts = [];
+  const dx = x2 - x1, dy = y2 - y1;
+  if (dx === 0 && dy === 0) { pts.push([x1, y1]); return pts; }
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const k = dy / dx, b = y1 - k * x1, s = Math.sign(dx);
+    if (trace) {
+      trace.info.push(`|dx| = ${Math.abs(dx)} ≥ |dy| = ${Math.abs(dy)} → шаг по X`,
+                      `k = dy/dx = ${dy}/${dx} = ${fmt(k)},  b = y₁ − k·x₁ = ${fmt(b)}`,
+                      `y = k·x + b,  пиксель = (x, round(y))`);
+      trace.head = ['i', 'x', 'y = kx + b', 'round(y)', 'пиксель'];
+    }
+    for (let i = 0, x = x1; i <= Math.abs(dx); i++, x += s) {
+      const y = k * x + b, yr = Math.round(y);
+      pts.push([x, yr]);
+      push(trace, [i, x, fmt(y), yr, `(${x}, ${yr})`]);
+    }
+  } else {
+    const k = dx / dy, b = x1 - k * y1, s = Math.sign(dy);
+    if (trace) {
+      trace.info.push(`|dy| = ${Math.abs(dy)} > |dx| = ${Math.abs(dx)} → шаг по Y (иначе в отрезке будут разрывы)`,
+                      `k' = dx/dy = ${dx}/${dy} = ${fmt(k)},  b' = x₁ − k'·y₁ = ${fmt(b)}`,
+                      `x = k'·y + b',  пиксель = (round(x), y)`);
+      trace.head = ['i', 'y', "x = k'y + b'", 'round(x)', 'пиксель'];
+    }
+    for (let i = 0, y = y1; i <= Math.abs(dy); i++, y += s) {
+      const x = k * y + b, xr = Math.round(x);
+      pts.push([xr, y]);
+      push(trace, [i, y, fmt(x), xr, `(${xr}, ${y})`]);
+    }
+  }
+  return pts;
+}
+
+// ---------- 2. ЦДА (цифровой дифференциальный анализатор) ----------
+// L = max(|dx|, |dy|) шагов; на каждом шаге к x и y прибавляются dx/L и dy/L.
+function ddaLine(x1, y1, x2, y2, trace = null) {
+  const pts = [];
+  const dx = x2 - x1, dy = y2 - y1;
+  const L = Math.max(Math.abs(dx), Math.abs(dy));
+  if (L === 0) { pts.push([x1, y1]); return pts; }
+  const xInc = dx / L, yInc = dy / L;
+  if (trace) {
+    trace.info.push(`dx = ${dx}, dy = ${dy},  L = max(|dx|, |dy|) = ${L}`,
+                    `Δx = dx/L = ${fmt(xInc)},  Δy = dy/L = ${fmt(yInc)}`,
+                    `xᵢ₊₁ = xᵢ + Δx,  yᵢ₊₁ = yᵢ + Δy,  пиксель = (round(x), round(y))`);
+    trace.head = ['i', 'x', 'y', 'пиксель'];
+  }
+  let x = x1, y = y1;
+  for (let i = 0; i <= L; i++) {
+    const px = Math.round(x), py = Math.round(y);
+    pts.push([px, py]);
+    push(trace, [i, fmt(x), fmt(y), `(${px}, ${py})`]);
+    x += xInc;
+    y += yInc;
+  }
+  return pts;
+}
+
+// ---------- 3. Алгоритм Брезенхема (отрезок) ----------
+// Только целые числа. Ошибка e = 2·dy − dx (для пологого отрезка):
+// если e ≥ 0 — шаг по второй оси и e −= 2·dx; всегда e += 2·dy.
+function bresenhamLine(x1, y1, x2, y2, trace = null) {
+  const pts = [];
+  const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+  const sx = x2 >= x1 ? 1 : -1, sy = y2 >= y1 ? 1 : -1;
+  const steep = dy > dx;
+  // a — большее приращение (главная ось), b — меньшее
+  const a = steep ? dy : dx, b = steep ? dx : dy;
+  let e = 2 * b - a;
+  let x = x1, y = y1;
+  if (trace) {
+    const [A, B] = steep ? ['y', 'x'] : ['x', 'y'];
+    trace.info.push(`dx = ${dx}, dy = ${dy},  sx = ${sx}, sy = ${sy},  главная ось — ${A}`,
+                    `e₀ = 2·d${B} − d${A} = 2·${b} − ${a} = ${e}`,
+                    `если e ≥ 0: ${B} += s${B}, e −= 2·d${A} (= ${2 * a});  затем e += 2·d${B} (= ${2 * b});  ${A} += s${A}`);
+    trace.head = ['i', 'пиксель', 'e', 'e ≥ 0?', 'e (след.)'];
+  }
+  for (let i = 0; i <= a; i++) {
+    pts.push([x, y]);
+    const e0 = e, diag = e >= 0;
+    if (diag) {
+      if (steep) x += sx; else y += sy;
+      e -= 2 * a;
+    }
+    e += 2 * b;
+    if (steep) y += sy; else x += sx;
+    push(trace, [i, `(${pts[i][0]}, ${pts[i][1]})`, e0, i < a ? (diag ? 'да' : 'нет') : '—', i < a ? e : '—']);
+  }
+  return pts;
+}
+
+// ---------- 4. Алгоритм Брезенхема (окружность) ----------
+// Строится дуга 2-го октанта (от (0, R) до x = y), остальное — по симметрии.
+// d — решающая переменная: d₀ = 3 − 2R;
+//   d < 0: следующий пиксель (x+1, y),   d += 4x + 6;
+//   d ≥ 0: следующий пиксель (x+1, y−1), d += 4(x − y) + 10.
+// Важно: в формулы подставляется x ДО увеличения.
+function bresenhamCircle(xc, yc, r, trace = null) {
+  const seen = new Set();
+  const pts = [];
+  const add = (x, y) => {
+    const key = x + ',' + y;
+    if (!seen.has(key)) { seen.add(key); pts.push([x, y]); }
+  };
+  if (r <= 0) { add(xc, yc); return pts; }
+
+  let x = 0, y = r, d = 3 - 2 * r;
+  if (trace) {
+    trace.info.push(`Центр (${xc}, ${yc}), R = ${r};  x₀ = 0, y₀ = R = ${r},  d₀ = 3 − 2R = ${d}`,
+                    `d < 0:  (x+1, y),    d += 4x + 6`,
+                    `d ≥ 0:  (x+1, y−1),  d += 4(x − y) + 10`,
+                    `Каждая точка (x, y) дуги даёт 8 пикселей: (xc ± x, yc ± y), (xc ± y, yc ± x)`);
+    trace.head = ['i', 'x', 'y', 'd', 'выбор', 'd (след.)'];
+  }
+  let i = 0;
+  while (x <= y) {
+    add(xc + x, yc + y); add(xc - x, yc + y); add(xc + x, yc - y); add(xc - x, yc - y);
+    add(xc + y, yc + x); add(xc - y, yc + x); add(xc + y, yc - x); add(xc - y, yc - x);
+    const d0 = d;
+    let choice;
+    if (d < 0) { d += 4 * x + 6; choice = '(x+1, y)'; }
+    else       { d += 4 * (x - y) + 10; y--; choice = '(x+1, y−1)'; }
+    push(trace, [i++, x, choice === '(x+1, y)' ? y : y + 1, d0, choice, d]);
+    x++;
+  }
+  return pts;
+}
+
+// ---------- 5. Алгоритм Кастла–Питвея ----------
+// Отрезок первого октанта (0 ≤ dy ≤ dx) описывается словом из шагов
+//   s — шаг только по главной оси, d — диагональный шаг.
+// Слово строится алгоритмом, похожим на алгоритм Евклида:
+//   x = dx − dy, y = dy, m₁ = "s", m₂ = "d";
+//   пока x ≠ y:  если x > y: x −= y, m₂ = m₁ + reverse(m₂)
+//                иначе:      y −= x, m₁ = m₂ + reverse(m₁)
+//   результат = (m₂ + reverse(m₁)), повторённое x раз.
+// Остальные октанты получаются заменой осей и знаков.
+const reverseStr = s => s.split('').reverse().join('');
+
+function castlePitwayMoves(dx, dy, trace = null) {
+  // dx ≥ dy ≥ 0
+  if (dx === 0) return '';
+  if (dy === 0) return 's'.repeat(dx);
+  if (dy === dx) return 'd'.repeat(dx);
+  let x = dx - dy, y = dy, m1 = 's', m2 = 'd';
+  const short = s => s.length > 40 ? s.slice(0, 37) + '…' : s;
+  push(trace, ['нач.', x, y, m1, m2]);
+  let i = 1;
+  while (x !== y) {
+    if (x > y) { x -= y; m2 = m1 + reverseStr(m2); }
+    else       { y -= x; m1 = m2 + reverseStr(m1); }
+    if (trace) push(trace, [i++, x, y, short(m1), short(m2)]);
+  }
+  return (m2 + reverseStr(m1)).repeat(x);
+}
+
+function castlePitwayLine(x1, y1, x2, y2, trace = null) {
+  const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+  const sx = x2 >= x1 ? 1 : -1, sy = y2 >= y1 ? 1 : -1;
+  const steep = dy > dx;
+  const a = steep ? dy : dx, b = steep ? dx : dy;
+  if (trace) {
+    trace.info.push(`dx = ${dx}, dy = ${dy};  главная ось — ${steep ? 'y' : 'x'};  сведено к отрезку 1-го октанта (${a}, ${b})`,
+                    `x = ${a} − ${b} = ${a - b}, y = ${b}, m₁ = "s", m₂ = "d"`,
+                    `x > y: x −= y, m₂ = m₁ + reverse(m₂);   x < y: y −= x, m₁ = m₂ + reverse(m₁)`);
+    trace.head = ['шаг', 'x', 'y', 'm₁', 'm₂'];
+  }
+  const moves = castlePitwayMoves(a, b, trace);
+  if (trace) {
+    const shown = moves.length > 120 ? moves.slice(0, 117) + '…' : moves;
+    trace.info.push(`Итоговое слово (${moves.length} шагов, d — ${b} раз): ${shown || '—'}`);
+  }
+  const pts = [[x1, y1]];
+  let x = x1, y = y1;
+  for (let i = 0; i < moves.length; i++) {
+    if (steep) { y += sy; if (moves[i] === 'd') x += sx; }
+    else       { x += sx; if (moves[i] === 'd') y += sy; }
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+// ---------- 6. Сглаживание: алгоритм Ву ----------
+// Для каждого шага по главной оси точная координата второй оси yᵢ = y₁ + i·k
+// лежит между двумя пикселями ⌊yᵢ⌋ и ⌊yᵢ⌋ + 1. Яркость делится между ними
+// пропорционально близости: I(⌊y⌋) = 1 − {y}, I(⌊y⌋+1) = {y}.
+function wuLine(x1, y1, x2, y2, trace = null) {
+  const pts = [];
+  const dx = x2 - x1, dy = y2 - y1;
+  const steep = Math.abs(dy) > Math.abs(dx);
+  const n = Math.max(Math.abs(dx), Math.abs(dy));
+  if (n === 0) { pts.push([x1, y1, 1]); return pts; }
+  const sMain = steep ? Math.sign(dy) : Math.sign(dx);
+  const k = steep ? dx / dy : dy / dx;   // приращение второй координаты на шаг главной
+  if (trace) {
+    const [A, B] = steep ? ['y', 'x'] : ['x', 'y'];
+    trace.info.push(`Главная ось — ${A};  k = d${B}/d${A} = ${fmt(k)}`,
+                    `${B}ᵢ = ${B}₁ + k·(${A}ᵢ − ${A}₁);  яркость: I(⌊${B}⌋) = 1 − {${B}},  I(⌊${B}⌋+1) = {${B}}`);
+    trace.head = ['i', A, `${B} точное`, `⌊${B}⌋ : I`, `⌊${B}⌋+1 : I`];
+  }
+  for (let i = 0; i <= n; i++) {
+    const main = (steep ? y1 : x1) + i * sMain;
+    const exact = (steep ? x1 : y1) + k * (main - (steep ? y1 : x1));
+    const lo = Math.floor(exact);
+    let frac = exact - lo;
+    if (frac < 1e-9) frac = 0;                   // защита от ошибки округления
+    const p = (v, I) => { if (I > 1e-9) pts.push(steep ? [v, main, I] : [main, v, I]); };
+    p(lo, 1 - frac);
+    p(lo + 1, frac);
+    push(trace, [i, main, fmt(exact), `${lo} : ${(1 - frac).toFixed(2)}`, `${lo + 1} : ${frac.toFixed(2)}`]);
+  }
+  return pts;
+}
+
+/* =====================================================================
+ *  2. ОПИСАНИЕ АЛГОРИТМОВ ДЛЯ ИНТЕРФЕЙСА
+ * ===================================================================== */
+
+const ALGOS = [
+  { id: 'step', name: 'Пошаговый', sub: 'y = kx + b, округление', color: '#e53935', kind: 'line', fn: stepLine,
+    about: 'Для каждой целой координаты главной оси вычисляется точное значение второй координаты по уравнению прямой и округляется. Используется умножение и вещественная арифметика на каждом шаге.' },
+  { id: 'dda', name: 'ЦДА', sub: 'приращения Δx, Δy', color: '#1e88e5', kind: 'line', fn: ddaLine,
+    about: 'Вместо умножения на каждом шаге к координатам прибавляются постоянные приращения. Вещественная арифметика сохраняется, ошибки округления накапливаются.' },
+  { id: 'bres', name: 'Брезенхем (отрезок)', sub: 'целочисленный', color: '#43a047', kind: 'line', fn: bresenhamLine,
+    about: 'Знак ошибки e показывает, с какой стороны от середины между двумя кандидатами проходит отрезок. Используются только сложение, вычитание и сдвиг (умножение на 2).' },
+  { id: 'circle', name: 'Брезенхем (окружность)', sub: 'симметрия 8 октантов', color: '#d81b60', kind: 'circle', fn: bresenhamCircle,
+    about: 'Строится 1/8 окружности; решающая переменная d показывает, какой из двух кандидатов (x+1, y) или (x+1, y−1) ближе к окружности. Остальные 7 октантов получаются симметрией.' },
+  { id: 'cp', name: 'Кастла–Питвея', sub: 'бонус: слово из s и d', color: '#7e57c2', kind: 'line', fn: castlePitwayLine,
+    about: 'Отрезок описывается последовательностью горизонтальных (s) и диагональных (d) шагов, которая строится без вычисления ошибки — алгоритмом, похожим на алгоритм Евклида. Результат совпадает с Брезенхемом.' },
+  { id: 'wu', name: 'Сглаживание (Ву)', sub: 'бонус: антиалиасинг', color: '#fb8c00', kind: 'line', fn: wuLine,
+    about: 'На каждом шаге закрашиваются два соседних пикселя; яркость каждого пропорциональна близости его центра к идеальной прямой. Глаз усредняет яркости, и «лесенка» становится менее заметной.' },
+];
+
+/* =====================================================================
+ *  3. ВИД (система координат, масштаб, сдвиг)
+ * ===================================================================== */
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const view = { scale: 24, ox: 0, oy: 0 };   // ox, oy — экранные координаты точки (0, 0) в CSS-пикселях
+let cssW = 0, cssH = 0;
+let layers = [];                            // [{ algo, pixels, input }]
+let viewInitialized = false;
+
+const toScreen = (x, y) => [view.ox + x * view.scale, view.oy - y * view.scale];
+const toWorld  = (sx, sy) => [(sx - view.ox) / view.scale, (view.oy - sy) / view.scale];
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const prevW = cssW, prevH = cssH;
+  cssW = rect.width; cssH = rect.height;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!viewInitialized) {
+    view.ox = Math.round(cssW / 2); view.oy = Math.round(cssH / 2);
+    viewInitialized = true;
+  } else {
+    view.ox += (cssW - prevW) / 2; view.oy += (cssH - prevH) / 2;
+  }
+  redraw();
+}
+
+function setScale(s, anchorX = cssW / 2, anchorY = cssH / 2) {
+  s = Math.min(80, Math.max(2, s));
+  const [wx, wy] = toWorld(anchorX, anchorY);   // точка под курсором остаётся на месте
+  view.scale = s;
+  view.ox = anchorX - wx * s;
+  view.oy = anchorY + wy * s;
+  $('zoom').value = Math.round(s);
+  $('zoomLabel').textContent = `${s.toFixed(s < 10 ? 1 : 0)} px/ед.`;
+  redraw();
+}
+
+// Шаг подписей: 1, 2, 5, 10, 20, 50 … так, чтобы подписи не налезали друг на друга
+function labelStep() {
+  const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+  return steps.find(s => s * view.scale >= 32) || 1000;
+}
+
+/* =====================================================================
+ *  4. ОТРИСОВКА
+ * ===================================================================== */
+
+function redraw() {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  // Пиксели всех слоёв
+  for (const layer of layers) {
+    ctx.fillStyle = layer.algo.color;
+    for (const p of layer.pixels) {
+      const [sx, sy] = toScreen(p[0] - 0.5, p[1] + 0.5);
+      ctx.globalAlpha = (p.length > 2 ? p[2] : 1) * (layers.length > 1 ? 0.75 : 1);
+      ctx.fillRect(sx, sy, view.scale, view.scale);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  drawGrid();
+  if ($('optIdeal').checked) drawIdeal();
+  if ($('optCenters').checked) drawCenters();
+  drawMarkers();
+}
+
+function drawGrid() {
+  const s = view.scale;
+  const [wx0, wy1] = toWorld(0, 0);
+  const [wx1, wy0] = toWorld(cssW, cssH);
+
+  // Линии сетки — по границам клеток (полуцелые координаты)
+  if (s >= 6) {
+    ctx.strokeStyle = '#e3e6ea';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.floor(wx0) - 0.5; x <= wx1 + 1; x++) {
+      const sx = Math.round(toScreen(x, 0)[0]) + 0.5;
+      ctx.moveTo(sx, 0); ctx.lineTo(sx, cssH);
+    }
+    for (let y = Math.floor(wy0) - 0.5; y <= wy1 + 1; y++) {
+      const sy = Math.round(toScreen(0, y)[1]) + 0.5;
+      ctx.moveTo(0, sy); ctx.lineTo(cssW, sy);
+    }
+    ctx.stroke();
+  }
+
+  // Оси через центры клеток с координатой 0
+  const axisX = Math.min(Math.max(view.oy, 0), cssH);   // экранный y оси X (прижимаем к краю, если ось за экраном)
+  const axisY = Math.min(Math.max(view.ox, 0), cssW);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (view.oy >= 0 && view.oy <= cssH) { ctx.moveTo(0, view.oy); ctx.lineTo(cssW, view.oy); }
+  if (view.ox >= 0 && view.ox <= cssW) { ctx.moveTo(view.ox, 0); ctx.lineTo(view.ox, cssH); }
+  ctx.stroke();
+
+  // Стрелки и названия осей
+  ctx.fillStyle = '#333';
+  if (view.oy >= 0 && view.oy <= cssH) {
+    ctx.beginPath(); ctx.moveTo(cssW - 2, view.oy); ctx.lineTo(cssW - 12, view.oy - 5); ctx.lineTo(cssW - 12, view.oy + 5); ctx.fill();
+  }
+  if (view.ox >= 0 && view.ox <= cssW) {
+    ctx.beginPath(); ctx.moveTo(view.ox, 2); ctx.lineTo(view.ox - 5, 12); ctx.lineTo(view.ox + 5, 12); ctx.fill();
+  }
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText('X', cssW - 6, Math.min(Math.max(axisX - 8, 16), cssH - 4));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('Y', Math.min(Math.max(axisY + 10, 4), cssW - 16), 4);
+
+  // Подписи и засечки
+  const step = labelStep();
+  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillStyle = '#5f6368';
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  const lblY = Math.min(Math.max(axisX + 4, 2), cssH - 16);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = Math.ceil(wx0 / step) * step; x <= wx1; x += step) {
+    const sx = toScreen(x, 0)[0];
+    ctx.beginPath(); ctx.moveTo(sx, axisX - 4); ctx.lineTo(sx, axisX + 4); ctx.stroke();
+    if (x !== 0) ctx.fillText(x, sx, lblY + 2);
+  }
+  const lblX = Math.min(Math.max(axisY - 6, 30), cssW - 4);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(wy0 / step) * step; y <= wy1; y += step) {
+    const sy = toScreen(0, y)[1];
+    ctx.beginPath(); ctx.moveTo(axisY - 4, sy); ctx.lineTo(axisY + 4, sy); ctx.stroke();
+    if (y !== 0) ctx.fillText(y, lblX, sy);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('0', axisY - 6, axisX + 6);
+}
+
+function drawIdeal() {
+  const { x1, y1, x2, y2, xc, yc, r } = readInputs();
+  const showLine = layers.length === 0 || layers.some(l => l.algo.kind === 'line');
+  const showCircle = layers.some(l => l.algo.kind === 'circle');
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([]);
+  if (showLine) {
+    ctx.beginPath();
+    ctx.moveTo(...toScreen(x1, y1));
+    ctx.lineTo(...toScreen(x2, y2));
+    ctx.stroke();
+  }
+  if (showCircle) {
+    ctx.beginPath();
+    const [sx, sy] = toScreen(xc, yc);
+    ctx.arc(sx, sy, r * view.scale, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+}
+
+function drawCenters() {
+  if (view.scale < 8) return;
+  const [wx0, wy1] = toWorld(0, 0);
+  const [wx1, wy0] = toWorld(cssW, cssH);
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  for (let x = Math.ceil(wx0); x <= wx1; x++) {
+    for (let y = Math.ceil(wy0); y <= wy1; y++) {
+      const [sx, sy] = toScreen(x, y);
+      ctx.fillRect(sx - 1, sy - 1, 2, 2);
+    }
+  }
+}
+
+function drawMarkers() {
+  const { x1, y1, x2, y2, xc, yc } = readInputs();
+  const mark = (x, y, text, color) => {
+    const [sx, sy] = toScreen(x, y);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3; ctx.strokeText(text, sx + 6, sy - 4);
+    ctx.fillText(text, sx + 6, sy - 4);
+  };
+  const hasCircle = layers.some(l => l.algo.kind === 'circle');
+  const hasLine = layers.length === 0 || layers.some(l => l.algo.kind === 'line');
+  if (hasLine) { mark(x1, y1, `P₁(${x1}, ${y1})`, '#111'); mark(x2, y2, `P₂(${x2}, ${y2})`, '#111'); }
+  if (hasCircle) mark(xc, yc, `C(${xc}, ${yc})`, '#111');
+}
+
+/* =====================================================================
+ *  5. ВВОД И ПОСТРОЕНИЕ
+ * ===================================================================== */
+
+const LIMIT = 2000;
+function readInt(id, min = -LIMIT, max = LIMIT) {
+  const el = $(id);
+  let v = Math.round(+el.value);
+  if (!Number.isFinite(v)) v = 0;
+  v = Math.min(max, Math.max(min, v));
+  if (String(v) !== el.value) el.value = v;   // показываем пользователю реально использованное целое
+  return v;
+}
+
+function readInputs() {
+  return {
+    x1: readInt('x1'), y1: readInt('y1'), x2: readInt('x2'), y2: readInt('y2'),
+    xc: readInt('xc'), yc: readInt('yc'), r: readInt('rad', 0, LIMIT),
+  };
+}
+
+function callAlgo(algo, inp, trace = null) {
+  return algo.kind === 'circle'
+    ? algo.fn(inp.xc, inp.yc, inp.r, trace)
+    : algo.fn(inp.x1, inp.y1, inp.x2, inp.y2, trace);
+}
+
+// Время одного вызова: повторяем вызов, пока суммарное время не превысит ~minMs,
+// иначе разрешения performance.now() (до 0.1 мс в браузерах) не хватает.
+let sink = 0;
+function timeIt(fn, minMs = 40) {
+  for (let i = 0; i < 20; i++) sink += fn().length;          // прогрев JIT
+  let n = 1, t = 0;
+  while (true) {
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) sink += fn().length;
+    t = performance.now() - t0;
+    if (t >= minMs || n >= 1 << 24) break;
+    n *= 2;
+  }
+  return { us: (t * 1000) / n, runs: n };
+}
+
+function build(algo) {
+  const inp = readInputs();
+  const trace = { info: [], head: [], rows: [] };
+  const pixels = callAlgo(algo, inp, trace);
+  const time = timeIt(() => callAlgo(algo, inp));
+
+  const layer = { algo, pixels };
+  if ($('optOverlay').checked) layers = layers.filter(l => l.algo !== algo).concat(layer);
+  else layers = [layer];
+  if (!isVisible(pixels)) fitView(); else redraw();
+  showTrace(algo, inp, pixels, trace, time);
+}
+
+function isVisible(pixels) {
+  if (!pixels.length) return true;
+  const b = bbox(pixels);
+  const [a0, a1] = toScreen(b.minX - 0.5, b.maxY + 0.5);
+  const [c0, c1] = toScreen(b.maxX + 0.5, b.minY - 0.5);
+  return a0 >= 0 && a1 >= 0 && c0 <= cssW && c1 <= cssH;
+}
+
+function bbox(pixels) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of pixels) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function fitView() {
+  const inp = readInputs();
+  let pts = layers.flatMap(l => l.pixels);
+  if (!pts.length) pts = [[inp.x1, inp.y1], [inp.x2, inp.y2], [inp.xc - inp.r, inp.yc - inp.r], [inp.xc + inp.r, inp.yc + inp.r]];
+  pts = pts.concat([[0, 0]]);
+  const b = bbox(pts);
+  const w = b.maxX - b.minX + 3, h = b.maxY - b.minY + 3;
+  const s = Math.min(80, Math.max(2, Math.min(cssW / w, cssH / h)));
+  view.scale = s;
+  view.ox = cssW / 2 - ((b.minX + b.maxX) / 2) * s;
+  view.oy = cssH / 2 + ((b.minY + b.maxY) / 2) * s;
+  setScale(s);
+}
+
+/* =====================================================================
+ *  6. ВЫВОД ВЫЧИСЛЕНИЙ
+ * ===================================================================== */
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function showTrace(algo, inp, pixels, trace, time) {
+  const what = algo.kind === 'circle'
+    ? `окружность C(${inp.xc}, ${inp.yc}), R = ${inp.r}`
+    : `отрезок P₁(${inp.x1}, ${inp.y1}) → P₂(${inp.x2}, ${inp.y2})`;
+  const truncated = trace.rows.length >= MAX_TRACE_ROWS ? `<p>Показаны первые ${MAX_TRACE_ROWS} строк.</p>` : '';
+  const pixelCount = algo.id === 'wu' ? `${pixels.length} (с ненулевой яркостью)` : pixels.length;
+  $('output').innerHTML = `
+    <h3><span style="color:${algo.color}">■</span> ${esc(algo.name)}: ${esc(what)}</h3>
+    <p>${esc(algo.about)}</p>
+    <div class="formula">${trace.info.map(esc).join('\n')}</div>
+    <p><b>Пикселей:</b> ${pixelCount} &nbsp; <b>Время одного вызова:</b> ${time.us.toFixed(3)} мкс
+       (усреднено по ${time.runs} вызовам, без отрисовки)</p>
+    ${algo.id === 'circle' ? '<p>В таблице — дуга второго октанта (x ≤ y); остальные пиксели получены симметрией.</p>' : ''}
+    ${algo.id === 'cp' ? '<p>В таблице — шаги построения слова; пиксели получаются, если пройти слово от P₁: s — шаг по главной оси, d — по обеим осям.</p>' : ''}
+    <div class="tableWrap"><table>
+      <thead><tr>${trace.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${trace.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    ${truncated}`;
+}
+
+function benchmark() {
+  const inp = readInputs();
+  const tests = [
+    { name: 'текущие данные', inp },
+    { name: 'отрезок (0,0)–(100,37), R = 100', inp: { x1: 0, y1: 0, x2: 100, y2: 37, xc: 0, yc: 0, r: 100 } },
+    { name: 'отрезок (0,0)–(1000,371), R = 1000', inp: { x1: 0, y1: 0, x2: 1000, y2: 371, xc: 0, yc: 0, r: 1000 } },
+  ];
+  $('output').innerHTML = '<h3>Замер времени…</h3>';
+  setTimeout(() => {
+    const rows = ALGOS.map(algo => {
+      const cells = tests.map(t => {
+        const n = callAlgo(algo, t.inp).length;
+        const { us } = timeIt(() => callAlgo(algo, t.inp), 60);
+        return `${us.toFixed(3)} мкс <span style="color:#888">(${n} пикс., ${(us * 1000 / n).toFixed(1)} нс/пикс.)</span>`;
+      });
+      return `<tr><td><span style="color:${algo.color}">■</span> ${esc(algo.name)}</td>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    }).join('');
+    $('output').innerHTML = `
+      <h3>Замер времени работы алгоритмов</h3>
+      <p>Измеряется только вычисление пикселей, без отрисовки. Каждый алгоритм вызывается многократно,
+         пока суммарное время не превысит 60 мс, затем время делится на число вызовов
+         (разрешение <code>performance.now()</code> в браузере — до 0,1 мс, поэтому одиночный вызов измерить нельзя).
+         Перед замером выполняется прогрев JIT-компилятора.</p>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Алгоритм</th>${tests.map(t => `<th>${esc(t.name)}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="hint">Браузер: ${esc(navigator.userAgent)}</p>`;
+  }, 30);
+}
+
+/* =====================================================================
+ *  7. ИНТЕРФЕЙС
+ * ===================================================================== */
+
+for (const algo of ALGOS) {
+  const div = document.createElement('div');
+  div.className = 'algo';
+  div.innerHTML = `<span class="dot" style="background:${algo.color}"></span>
+    <span class="name">${esc(algo.name)}<small>${esc(algo.sub)}</small></span>
+    <button>Построить</button>`;
+  div.querySelector('button').addEventListener('click', () => build(algo));
+  $('algoList').appendChild(div);
+}
+
+$('btnClear').addEventListener('click', () => {
+  layers = [];
+  redraw();
+  $('output').innerHTML = '<h3>Очищено</h3><p>Выберите алгоритм слева.</p>';
+});
+$('btnBench').addEventListener('click', benchmark);
+$('btnFit').addEventListener('click', fitView);
+$('btnHome').addEventListener('click', () => { view.ox = cssW / 2; view.oy = cssH / 2; redraw(); });
+$('zoom').addEventListener('input', e => setScale(+e.target.value));
+$('zoomIn').addEventListener('click', () => setScale(view.scale * 1.25));
+$('zoomOut').addEventListener('click', () => setScale(view.scale / 1.25));
+['optIdeal', 'optCenters'].forEach(id => $(id).addEventListener('change', redraw));
+
+// Изменение входных данных перестраивает уже показанные алгоритмы
+['x1', 'y1', 'x2', 'y2', 'xc', 'yc', 'rad'].forEach(id => $(id).addEventListener('change', rebuildLayers));
+function rebuildLayers() {
+  if (!layers.length) { redraw(); return; }
+  const algos = layers.map(l => l.algo);
+  const last = algos[algos.length - 1];
+  const inp = readInputs();
+  layers = algos.map(algo => ({ algo, pixels: callAlgo(algo, inp) }));
+  build(last);
+}
+
+// Мышь: перетаскивание — сдвиг, колесо — масштаб, клик — выбор точки
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  drag = { x: e.offsetX, y: e.offsetY, ox: view.ox, oy: view.oy, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  const [wx, wy] = toWorld(e.offsetX, e.offsetY);
+  $('cursorInfo').textContent = `x = ${wx.toFixed(2)}, y = ${wy.toFixed(2)} → пиксель (${Math.round(wx)}, ${Math.round(wy)})`;
+  if (!drag) return;
+  const ddx = e.offsetX - drag.x, ddy = e.offsetY - drag.y;
+  if (Math.abs(ddx) + Math.abs(ddy) > 3) drag.moved = true;
+  if (drag.moved) {
+    view.ox = drag.ox + ddx; view.oy = drag.oy + ddy;
+    redraw();
+  }
+});
+canvas.addEventListener('pointerup', e => {
+  if (drag && !drag.moved) {
+    const [wx, wy] = toWorld(e.offsetX, e.offsetY);
+    const px = Math.round(wx), py = Math.round(wy);
+    if (e.ctrlKey || e.altKey || e.metaKey) { $('xc').value = px; $('yc').value = py; }
+    else if (e.shiftKey) { $('x2').value = px; $('y2').value = py; }
+    else { $('x1').value = px; $('y1').value = py; }
+    rebuildLayers();
+  }
+  drag = null;
+});
+canvas.addEventListener('pointerleave', () => { $('cursorInfo').textContent = '—'; });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  setScale(view.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.offsetX, e.offsetY);
+}, { passive: false });
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+</script>
+</body>
+</html>
