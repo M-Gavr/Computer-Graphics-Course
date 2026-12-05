@@ -36,7 +36,7 @@
 ### 1. Клонирование репозитория
 
     git clone git@github.com:M-Gavr/Computer-Graphics-Course.git
-    cd Computer-Graphics-Course/Lab_2
+    cd Computer-Graphics-Course/lab-02-image-processing
 
 ### 2. Создание виртуального окружения (рекомендуется)
 

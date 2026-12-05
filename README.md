@@ -11,8 +11,8 @@
 
 | № | Тема | Технологии |
 |---|---|---|
-| 1 | [Цветовые модели: CMYK ↔ RGB ↔ HLS](./Lab_1) | HTML, CSS, JavaScript |
-| 2 | [Обработка изображений: контраст и порядковые статистики](./Lab_2) | Python, Tkinter, OpenCV |
+| 1 | [Цветовые модели: CMYK ↔ RGB ↔ HLS](./lab-01-color-models) | HTML, CSS, JavaScript |
+| 2 | [Обработка изображений: контраст и порядковые статистики](./lab-02-image-processing) | Python, Tkinter, OpenCV |
 
 По мере выполнения список будет пополняться.
 
