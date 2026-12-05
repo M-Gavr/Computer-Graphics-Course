@@ -6,6 +6,26 @@ from tkinter import filedialog, ttk, messagebox
 from PIL import Image, ImageTk
 
 
+def imread_unicode(path: str):
+    """cv2.imread не открывает пути с кириллицей в Windows — читаем байты сами."""
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except OSError:
+        return None
+    if data.size == 0:
+        return None
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+
+def show_image(label, img, max_side=380):
+    """Показать изображение в Label. Ссылка на PhotoImage хранится в самом
+    виджете — иначе Tkinter удалит картинку сборщиком мусора, а список
+    всех когда-либо показанных картинок рос бы бесконечно."""
+    ph = to_tk(img, max_side)
+    label.configure(image=ph)
+    label.image = ph
+
+
 def to_tk(img: np.ndarray, max_side=380) -> ImageTk.PhotoImage:
     if img.ndim == 2:
         pil = Image.fromarray(img)
@@ -72,6 +92,10 @@ def linear_contrast(gray: np.ndarray) -> np.ndarray:
 
 def equalize_hist(gray: np.ndarray) -> np.ndarray:
     hist = np.bincount(gray.ravel(), minlength=256).astype(np.float64)
+    # Однородное изображение (один уровень яркости): Sh = 1 для этого уровня,
+    # и формула перевела бы любой цвет в белый. Эквализировать нечего.
+    if np.count_nonzero(hist) <= 1:
+        return gray.copy()
     cdf = np.cumsum(hist / hist.sum())
     lut = np.clip(np.round(255.0 * cdf), 0, 255).astype(np.uint8)
     return lut[gray]
@@ -119,10 +143,11 @@ def max_filter(gray, k):
 
 
 def add_salt_pepper(img: np.ndarray, prob=0.05, seed=42) -> np.ndarray:
+    prob = min(max(prob, 0.0), 1.0)
     rng = np.random.default_rng(seed)
     out = img.copy()
     n = out.size
-    n_noise = int(n * prob)
+    n_noise = int(round(n * prob))
     coords = rng.choice(n, n_noise, replace=False)
     vals = rng.choice([0, 255], n_noise).astype(np.uint8)
     flat = out.reshape(-1)
@@ -134,7 +159,6 @@ class TabContrast(ttk.Frame):
     def __init__(self, master, app):
         super().__init__(master)
         self.app = app
-        self._photos = []
 
         ctrl = ttk.Frame(self, padding=6)
         ctrl.pack(side=tk.TOP, fill=tk.X)
@@ -180,29 +204,32 @@ class TabContrast(ttk.Frame):
         return lbl
 
     def _show(self, label, img):
-        ph = to_tk(img)
-        self._photos.append(ph)
-        label.configure(image=ph)
+        show_image(label, img)
 
     def _show_hist(self, label, hist):
-        ph = to_tk(hist_to_image(hist), max_side=512)
-        self._photos.append(ph)
-        label.configure(image=ph)
+        show_image(label, hist_to_image(hist), max_side=512)
 
     def _log(self, s):
         self.txt.insert(tk.END, s)
         self.txt.see(tk.END)
 
-    def _show_pair(self, gray_src, gray_dst):
-        self._show(self.lbl_dst, gray_dst)
-        self._show_hist(self.lbl_hdst, get_hist(gray_dst))
+    def _show_src(self, img):
+        self._show(self.lbl_src, img)
+        self._show_hist(self.lbl_hsrc, get_hist(img))
+
+    def _show_pair(self, src, dst):
+        # Полутоновые методы сравниваем с полутоновым оригиналом,
+        # цветные — с цветным, чтобы панели «Исходное» и «Результат» совпадали по типу.
+        self._show_src(src)
+        self._show(self.lbl_dst, dst)
+        self._show_hist(self.lbl_hdst, get_hist(dst))
 
     def refresh(self):
-        g = self.app.gray
-        if g is None:
+        if self.app.original_bgr is None:
             return
-        self._show(self.lbl_src, self.app.original_bgr)
-        self._show_hist(self.lbl_hsrc, get_hist(g))
+        self._show_src(self.app.original_bgr)
+        self.lbl_dst.configure(image="")
+        self.lbl_hdst.configure(image="")
 
     def do_linear(self):
         if self.app.gray is None:
@@ -226,16 +253,14 @@ class TabContrast(ttk.Frame):
         if self.app.original_bgr is None:
             return
         res = equalize_color_rgb(self.app.original_bgr)
-        self._show(self.lbl_dst, res)
-        self._show_hist(self.lbl_hdst, get_hist(res))
+        self._show_pair(self.app.original_bgr, res)
         self._log("\n[ЦВЕТ, RGB] поканальная эквализация R, G, B\n")
 
     def do_color_hsv(self):
         if self.app.original_bgr is None:
             return
         res = equalize_color_hsv(self.app.original_bgr)
-        self._show(self.lbl_dst, res)
-        self._show_hist(self.lbl_hdst, get_hist(res))
+        self._show_pair(self.app.original_bgr, res)
         self._log("\n[ЦВЕТ, HSV] эквализация только яркости V\n")
 
     def compare_all(self):
@@ -243,8 +268,7 @@ class TabContrast(ttk.Frame):
             return
         lin = linear_contrast(self.app.gray)
         eq = equalize_hist(self.app.gray)
-        self._show(self.lbl_dst, eq)
-        self._show_hist(self.lbl_hdst, get_hist(eq))
+        self._show_pair(self.app.gray, eq)
 
         self._log("\n" + "=" * 72 + "\n")
         self._log("СРАВНЕНИЕ ПОВЫШЕНИЯ КОНТРАСТА (полутоновое)\n")
@@ -270,12 +294,15 @@ class TabOrderStats(ttk.Frame):
     def __init__(self, master, app):
         super().__init__(master)
         self.app = app
-        self._photos = []
         self.noisy_gray = None
 
         ctrl = ttk.Frame(self, padding=6)
         ctrl.pack(side=tk.TOP, fill=tk.X)
 
+        ttk.Label(ctrl, text="Шум, %:").pack(side=tk.LEFT)
+        self.noise_var = tk.IntVar(value=5)
+        ttk.Spinbox(ctrl, from_=1, to=100, textvariable=self.noise_var,
+                    width=4).pack(side=tk.LEFT, padx=3)
         ttk.Button(ctrl, text="Добавить шум соль/перец",
                    command=self.add_noise).pack(side=tk.LEFT, padx=4)
         ttk.Label(ctrl, text="  Окно:").pack(side=tk.LEFT)
@@ -327,9 +354,15 @@ class TabOrderStats(ttk.Frame):
         self.txt.pack(fill=tk.X, padx=6, pady=(0, 6))
 
     def _show(self, key, img):
-        ph = to_tk(img)
-        self._photos.append(ph)
-        self.panels[key].configure(image=ph)
+        show_image(self.panels[key], img)
+
+    def _read_int(self, var, title):
+        """Spinbox допускает ввод произвольного текста — проверяем сами."""
+        try:
+            return int(var.get())
+        except (tk.TclError, ValueError):
+            messagebox.showerror(title, "Введите целое число")
+            return None
 
     def _log(self, s):
         self.txt.insert(tk.END, s)
@@ -346,9 +379,18 @@ class TabOrderStats(ttk.Frame):
         if self.app.gray is None:
             messagebox.showinfo("Нет изображения", "Сначала загрузите изображение")
             return
-        self.noisy_gray = add_salt_pepper(self.app.gray, prob=0.05, seed=42)
+        level = self._read_int(self.noise_var, "Неверный уровень шума")
+        if level is None:
+            return
+        if not 1 <= level <= 100:
+            messagebox.showerror("Неверный уровень шума", "Уровень шума ∈ [1, 100] %")
+            return
+        self.noisy_gray = add_salt_pepper(self.app.gray, prob=level / 100, seed=42)
         self._show("noisy", self.noisy_gray)
-        self._log("\nДобавлен импульсный шум «соль и перец» (5%)\n")
+        for k in ("median", "min", "max", "kth"):
+            self.panels[k].configure(image="")
+        self._log(f"\nДобавлен импульсный шум «соль и перец» ({level}%), "
+                  f"PSNR = {psnr(self.app.gray, self.noisy_gray):.2f} dB\n")
 
     def _need_noisy(self):
         if self.noisy_gray is None:
@@ -386,7 +428,9 @@ class TabOrderStats(ttk.Frame):
             return
         k = self.ksize_var.get()
         N = k * k
-        rank = int(self.rank_var.get())
+        rank = self._read_int(self.rank_var, "Неверный ранг")
+        if rank is None:
+            return
         if not 0 <= rank < N:
             messagebox.showerror("Неверный ранг",
                                  f"Для окна {k}×{k} rank ∈ [0, {N-1}]")
@@ -452,7 +496,7 @@ class MainApp:
                        ("Все файлы", "*.*")])
         if not path:
             return
-        bgr = cv2.imread(path, cv2.IMREAD_COLOR)
+        bgr = imread_unicode(path)
         if bgr is None:
             messagebox.showerror("Ошибка", "Не удалось открыть файл")
             return
