@@ -1,11 +1,9 @@
-cat > .gitignore << 'EOF'
 # Python
 venv/
 .venv/
 env/
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
@@ -16,13 +14,28 @@ __pycache__/
 # IDE / OS
 .vscode/
 .idea/
+*.swp
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# Временные файлы LaTeX
+# Node (на будущее, если появятся JS-сборки)
+node_modules/
+
+# Временные файлы LaTeX (сами .tex и итоговые .pdf хранятся в репозитории)
 *.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
 *.log
+*.lot
+*.nav
 *.out
-*.toc
+*.snm
 *.synctex.gz
-EOF
+*.synctex(busy)
+*.toc
+*.xdv
+_minted*/
