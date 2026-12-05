@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лаб. №4 — Отсечение отрезков и многоугольников</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #eef0f4;
+    color: #1c1c1e;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ---------- Боковая панель ---------- */
+  #sidebar {
+    width: 350px;
+    flex-shrink: 0;
+    background: #fff;
+    padding: 16px 18px 24px;
+    overflow-y: auto;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    box-shadow: 2px 0 10px rgba(0,0,0,.06);
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .subtitle { font-size: 12px; color: #6b6b70; margin: 0 0 12px; }
+  h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #6b6b70;
+    margin: 18px 0 6px;
+  }
+  .tabs { display: flex; gap: 4px; background: #eceff1; border-radius: 9px; padding: 3px; }
+  .tabs button {
+    flex: 1; background: transparent; color: #3a3a40; padding: 7px 6px; font-size: 12px; line-height: 1.25;
+  }
+  .tabs button:hover { background: #dfe4e7; }
+  .tabs button.active { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+  .tabs button small { display: block; font-weight: 400; color: #6b6b70; font-size: 11px; }
+
+  textarea {
+    width: 100%;
+    height: 210px;
+    resize: vertical;
+    padding: 8px 10px;
+    border: 1px solid #ccd0d5;
+    border-radius: 8px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  textarea:focus { outline: none; border-color: #1e88e5; }
+  select {
+    width: 100%; padding: 6px 8px; border: 1px solid #ccd0d5; border-radius: 6px; font-size: 12px; background: #fff;
+  }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 4px 0; cursor: pointer; }
+  .format {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    background: #f5f6f8;
+    border-radius: 6px;
+    padding: 6px 8px;
+    white-space: pre;
+    overflow-x: auto;
+    color: #3a3a40;
+    margin: 6px 0 0;
+  }
+  #error { color: #c62828; font-size: 12px; white-space: pre-wrap; margin-top: 6px; }
+
+  button {
+    padding: 7px 12px;
+    border: none;
+    border-radius: 7px;
+    background: #1e88e5;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  button:hover { background: #1565c0; }
+  button.secondary { background: #eceff1; color: #1c1c1e; }
+  button.secondary:hover { background: #dfe4e7; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btns button { flex: 1; white-space: nowrap; }
+  .legend { font-size: 12px; display: grid; gap: 4px; }
+  .legend span { display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 6px; }
+  .hint { font-size: 11px; color: #6b6b70; margin-top: 8px; }
+
+  /* ---------- Основная область ---------- */
+  #main {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    flex-shrink: 0;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    padding: 12px 14px;
+  }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; }
+  #toolbar input[type=range] { width: 150px; }
+  #zoomLabel { font-family: ui-monospace, Menlo, Consolas, monospace; min-width: 70px; }
+  #cursorInfo { margin-left: auto; font-family: ui-monospace, Menlo, Consolas, monospace; color: #3a3a40; }
+  #stageBox { display: none; align-items: center; gap: 8px; }
+  #canvasWrap { padding: 0; overflow: hidden; }
+  #canvas { display: block; width: 100%; height: 62vh; min-height: 360px; cursor: grab; touch-action: none; }
+  #canvas.dragging { cursor: grabbing; }
+
+  #output h3 { font-size: 14px; margin: 0 0 6px; }
+  #output h4 { font-size: 13px; margin: 14px 0 4px; }
+  #output p { font-size: 13px; line-height: 1.45; margin: 4px 0; }
+  #output .formula {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: #f5f6f8;
+    border-radius: 6px;
+    padding: 8px 10px;
+    white-space: pre-wrap;
+    margin: 6px 0 10px;
+  }
+  .tableWrap { max-height: 420px; overflow: auto; border: 1px solid #e3e6ea; border-radius: 6px; }
+  table { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; width: 100%; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #f5f6f8; font-weight: 600; }
+  td.l, th.l { text-align: left; }
+  tr.sel td { background: #fff8e1; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #f3f8fe; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .tag.vis { background: #e8f5e9; color: #2e7d32; }
+  .tag.part { background: #fff3e0; color: #e65100; }
+  .tag.inv { background: #fbe9e7; color: #c62828; }
+
+  details { font-size: 13px; line-height: 1.45; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    #sidebar { width: 100%; height: auto; position: static; }
+    #canvas { height: 55vh; }
+  }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <h1>Отсечение отрезков и многоугольников</h1>
+  <p class="subtitle">Лабораторная работа №4, вариант 5</p>
+
+  <div class="tabs">
+    <button id="tabSeg" class="active">Часть 1. Отрезки<small>Лианг–Барски</small></button>
+    <button id="tabPoly">Часть 2. Многоугольник<small>Сазерленд–Ходжман</small></button>
+  </div>
+
+  <h2>Исходные данные</h2>
+  <select id="exampleSelect"></select>
+  <textarea id="input" spellcheck="false"></textarea>
+  <div id="error"></div>
+  <div class="btns">
+    <button id="btnRun">Выполнить отсечение</button>
+  </div>
+  <div class="btns">
+    <button class="secondary" id="btnLoad">Открыть файл…</button>
+    <button class="secondary" id="btnSave">Сохранить в файл</button>
+    <input type="file" id="fileInput" accept=".txt,text/plain" hidden>
+  </div>
+  <div class="format" id="formatHelp"></div>
+
+  <h2>Отображение</h2>
+  <label class="check"><input type="checkbox" id="optSource" checked> Исходные отрезки / многоугольники</label>
+  <label class="check"><input type="checkbox" id="optVisible" checked> Видимые части</label>
+  <label class="check"><input type="checkbox" id="optPoints" checked> Точки пересечения</label>
+  <label class="check"><input type="checkbox" id="optLabels" checked> Номера отрезков / вершин</label>
+
+  <h2>Обозначения</h2>
+  <div class="legend">
+    <div><span style="border-top: 3px solid #1e88e5"></span>отсекающее окно</div>
+    <div><span style="border-top: 2px dashed #e53935"></span>исходные отрезки / многоугольники</div>
+    <div><span style="border-top: 4px solid #2e7d32"></span>видимые части</div>
+    <div><span style="border-top: 0; width: 8px; height: 8px; border-radius: 50%; background: #ff8f00"></span>точки пересечения с границей окна</div>
+  </div>
+  <p class="hint">Мышь: перетаскивание — сдвиг, колесо — масштаб. Клик по строке таблицы выделяет отрезок.</p>
+</aside>
+
+<main id="main">
+  <div class="card" id="toolbar">
+    <span>Масштаб:</span>
+    <button class="secondary" id="zoomOut" title="Уменьшить">−</button>
+    <input type="range" id="zoom" min="0" max="100" step="1" value="50">
+    <button class="secondary" id="zoomIn" title="Увеличить">+</button>
+    <span id="zoomLabel"></span>
+    <button class="secondary" id="btnFit">Вписать</button>
+    <span id="stageBox">
+      Этап:
+      <input type="range" id="stage" min="0" max="4" step="1" value="4">
+      <span id="stageLabel"></span>
+    </span>
+    <span id="cursorInfo">—</span>
+  </div>
+
+  <div class="card" id="canvasWrap">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="card" id="output"></div>
+
+  <div class="card">
+    <details>
+      <summary>Как работают алгоритмы</summary>
+      <p><b>Лианг–Барски.</b> Отрезок задаётся параметрически: P(t) = P₁ + t·(P₂ − P₁), 0 ≤ t ≤ 1.
+        Условие видимости x<sub>min</sub> ≤ x ≤ x<sub>max</sub>, y<sub>min</sub> ≤ y ≤ y<sub>max</sub> сводится к четырём неравенствам
+        t·S<sub>i</sub> ≤ Q<sub>i</sub>: S₁ = −dy, Q₁ = y₁ − y<sub>min</sub> (низ); S₂ = −dx, Q₂ = x₁ − x<sub>min</sub> (лево);
+        S₃ = dy, Q₃ = y<sub>max</sub> − y₁ (верх); S₄ = dx, Q₄ = x<sub>max</sub> − x₁ (право).
+        Если S<sub>i</sub> &lt; 0 — отрезок <i>входит</i> через границу i, t<sub>вх</sub> = max(t<sub>вх</sub>, Q<sub>i</sub>/S<sub>i</sub>);
+        если S<sub>i</sub> &gt; 0 — <i>выходит</i>, t<sub>вых</sub> = min(t<sub>вых</sub>, Q<sub>i</sub>/S<sub>i</sub>);
+        если S<sub>i</sub> = 0 — отрезок параллелен границе, и при Q<sub>i</sub> &lt; 0 он невидим.
+        Начально t<sub>вх</sub> = 0, t<sub>вых</sub> = 1; при t<sub>вх</sub> &gt; t<sub>вых</sub> отрезок невидим,
+        иначе видимая часть — от P(t<sub>вх</sub>) до P(t<sub>вых</sub>).</p>
+      <p><b>Сазерленд–Ходжман.</b> Многоугольник последовательно отсекается каждой из четырёх сторон окна
+        (лево, право, низ, верх). Для каждого ребра SP (S — начало, P — конец) по видимости концов относительно текущей стороны:
+        1) S и P внутри — в результат добавляется S; 2) S внутри, P снаружи — S и точка пересечения I;
+        3) обе снаружи — ничего; 4) S снаружи, P внутри — только точка пересечения I.
+        Точки на границе считаются внутренними. После четырёх этапов получается видимая часть многоугольника.
+        Ползунок «Этап» показывает многоугольник после каждой стороны.</p>
+    </details>
+  </div>
+</main>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ *  1. АЛГОРИТМЫ
+ * ===================================================================== */
+
+const EPS = 1e-12;
+
+// ---------- Часть 1. Алгоритм Лианга–Барски ----------
+// Возвращает { visible, tIn, tOut, p1, p2, rows, reason }.
+// rows — значения S, Q, t для каждой из четырёх границ (для таблицы).
+const LB_EDGES = ['низ  y = ymin', 'лево x = xmin', 'верх y = ymax', 'право x = xmax'];
+
+function liangBarsky(x1, y1, x2, y2, w) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const S = [-dy, -dx, dy, dx];
+  const Q = [y1 - w.ymin, x1 - w.xmin, w.ymax - y1, w.xmax - x1];
+  let tIn = 0, tOut = 1;
+  const rows = [];
+  let reason = '';
+
+  for (let i = 0; i < 4; i++) {
+    const row = { edge: LB_EDGES[i], S: S[i], Q: Q[i], t: null, kind: '' };
+    if (Math.abs(S[i]) < EPS) {
+      if (Q[i] < 0) {
+        row.kind = 'параллелен, снаружи';
+        rows.push(row);
+        reason = `S${i + 1} = 0 и Q${i + 1} < 0: отрезок параллелен границе «${LB_EDGES[i].split(' ')[0]}» и лежит вне окна`;
+        return { visible: false, parallel: true, tIn: null, tOut: null, rows, reason, dx, dy };
+      }
+      row.kind = 'параллелен, внутри';
+    } else {
+      const t = Q[i] / S[i];
+      row.t = t;
+      if (S[i] < 0) { row.kind = 'вход'; tIn = Math.max(tIn, t); }
+      else          { row.kind = 'выход'; tOut = Math.min(tOut, t); }
+    }
+    rows.push(row);
+  }
+
+  if (tIn > tOut + EPS) {
+    reason = `tвх = ${fmt(tIn)} > tвых = ${fmt(tOut)}: отрезок не пересекает окно`;
+    return { visible: false, tIn, tOut, rows, reason, dx, dy };
+  }
+  return {
+    visible: true, tIn, tOut, rows, dx, dy,
+    p1: [x1 + tIn * dx, y1 + tIn * dy],
+    p2: [x1 + tOut * dx, y1 + tOut * dy],
+  };
+}
+
+// ---------- Часть 2. Алгоритм Сазерленда–Ходжмана ----------
+// Многоугольник последовательно отсекается полуплоскостями сторон окна.
+// Для каждой стороны: inside(p) — видимость точки, cross(a, b) — пересечение ребра с прямой стороны.
+function windowSides(w) {
+  return [
+    { name: 'лево x = xmin',  inside: p => p[0] >= w.xmin, cross: (a, b) => atX(a, b, w.xmin) },
+    { name: 'право x = xmax', inside: p => p[0] <= w.xmax, cross: (a, b) => atX(a, b, w.xmax) },
+    { name: 'низ y = ymin',   inside: p => p[1] >= w.ymin, cross: (a, b) => atY(a, b, w.ymin) },
+    { name: 'верх y = ymax',  inside: p => p[1] <= w.ymax, cross: (a, b) => atY(a, b, w.ymax) },
+  ];
+}
+// Пересечение ребра ab с вертикальной прямой x = c и горизонтальной y = c
+function atX(a, b, c) { const t = (c - a[0]) / (b[0] - a[0]); return [c, a[1] + t * (b[1] - a[1])]; }
+function atY(a, b, c) { const t = (c - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), c]; }
+
+const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+
+// Убрать подряд идущие совпадающие вершины (появляются, когда вершина лежит на стороне окна)
+function dedupe(poly) {
+  const out = [];
+  for (const p of poly) if (!out.length || !samePoint(out[out.length - 1], p)) out.push(p);
+  while (out.length > 1 && samePoint(out[0], out[out.length - 1])) out.pop();
+  return out;
+}
+
+function sutherlandHodgman(poly, w) {
+  const stages = [{ side: 'исходный', poly: poly.slice(), rows: [] }];
+  let cur = poly.slice();
+  for (const side of windowSides(w)) {
+    const next = [];
+    const rows = [];
+    // Случаи — как в лекции: ребро S → P (S — начало, P — конец)
+    for (let i = 0; i < cur.length; i++) {
+      const S = cur[i];
+      const P = cur[(i + 1) % cur.length];
+      const sIn = side.inside(S), pIn = side.inside(P);
+      let kase, added = [];
+      if (sIn && pIn)        { kase = 1; added = [S]; }
+      else if (sIn && !pIn)  { kase = 2; added = [S, side.cross(S, P)]; }
+      else if (!sIn && !pIn) { kase = 3; added = []; }
+      else                   { kase = 4; added = [side.cross(S, P)]; }
+      next.push(...added);
+      rows.push({ S, P, sIn, pIn, kase, added });
+    }
+    cur = dedupe(next);
+    stages.push({ side: side.name, poly: cur, rows });
+    if (!cur.length) {
+      // Многоугольник полностью невидим — оставшиеся этапы пустые
+      const rest = windowSides(w).slice(stages.length - 1);
+      for (const s of rest) stages.push({ side: s.name, poly: [], rows: [] });
+      break;
+    }
+  }
+  return { result: cur, stages };
+}
+
+// Проверка выпуклости: все ненулевые векторные произведения соседних рёбер одного знака
+function convexity(poly) {
+  let sign = 0;
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n], c = poly[(i + 2) % n];
+    const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cr) < 1e-12) continue;
+    if (sign === 0) sign = Math.sign(cr);
+    else if (Math.sign(cr) !== sign) return { convex: false };
+  }
+  return { convex: true, orientation: sign > 0 ? 'против часовой' : sign < 0 ? 'по часовой' : 'вырожденный' };
+}
+
+function polygonArea(poly) {
+  let s = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(s) / 2;
+}
+
+/* =====================================================================
+ *  2. РАЗБОР ВХОДНЫХ ДАННЫХ
+ *  Комментарии: всё после «#» и текст в *звёздочках* игнорируется.
+ *  Числа читаются по порядку, переводы строк не важны.
+ * ===================================================================== */
+
+function tokenize(text) {
+  const nums = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, li) => {
+    line = line.replace(/#.*$/, '').replace(/\*[^*]*\*/g, ' ');
+    for (const tok of line.split(/[\s,;]+/).filter(Boolean)) {
+      const v = Number(tok);
+      if (!Number.isFinite(v)) throw new Error(`Строка ${li + 1}: «${tok}» — не число`);
+      nums.push({ v, line: li + 1 });
+    }
+  });
+  return nums;
+}
+
+function reader(nums) {
+  let i = 0;
+  return {
+    num(what) {
+      if (i >= nums.length) throw new Error(`Не хватает данных: ожидалось ${what}`);
+      return nums[i++].v;
+    },
+    int(what, min) {
+      const tok = nums[i];
+      const v = this.num(what);
+      if (!Number.isInteger(v) || v < min) throw new Error(`Строка ${tok.line}: ${what} должно быть целым ≥ ${min}, получено ${v}`);
+      return v;
+    },
+    rest() { return nums.slice(i); },
+  };
+}
+
+function readWindow(r) {
+  const xmin = r.num('Xmin окна'), ymin = r.num('Ymin окна'), xmax = r.num('Xmax окна'), ymax = r.num('Ymax окна');
+  if (!(xmin < xmax) || !(ymin < ymax)) throw new Error(`Окно задано неверно: должно быть Xmin < Xmax и Ymin < Ymax (получено ${xmin} ${ymin} ${xmax} ${ymax})`);
+  return { xmin, ymin, xmax, ymax };
+}
+
+function checkTail(r) {
+  const rest = r.rest();
+  if (rest.length) throw new Error(`Строка ${rest[0].line}: после строки окна остались лишние числа (${rest.length} шт.). Проверьте число n.`);
+}
+
+function parseSegments(text) {
+  const r = reader(tokenize(text));
+  const n = r.int('число отрезков n', 0);
+  const segs = [];
+  for (let k = 0; k < n; k++) {
+    segs.push([r.num(`X1 отрезка ${k + 1}`), r.num(`Y1 отрезка ${k + 1}`), r.num(`X2 отрезка ${k + 1}`), r.num(`Y2 отрезка ${k + 1}`)]);
+  }
+  const win = readWindow(r);
+  checkTail(r);
+  return { segs, win };
+}
+
+function parsePolygons(text) {
+  const r = reader(tokenize(text));
+  const k = r.int('число многоугольников k', 1);
+  const polys = [];
+  for (let j = 0; j < k; j++) {
+    const n = r.int(`число вершин многоугольника ${j + 1}`, 3);
+    const poly = [];
+    for (let i = 0; i < n; i++) poly.push([r.num(`x вершины ${i + 1} многоугольника ${j + 1}`), r.num(`y вершины ${i + 1} многоугольника ${j + 1}`)]);
+    polys.push(poly);
+  }
+  const win = readWindow(r);
+  checkTail(r);
+  return { polys, win };
+}
+
+/* =====================================================================
+ *  3. ПРИМЕРЫ
+ * ===================================================================== */
+
+const EXAMPLES = {
+  seg: [
+    { name: 'Пример из лекции и типичные случаи', text:
+`11
+2 1 8 6
+4 3 6 4
+0 0 2 7
+-1 6 9 6.5
+1 4 4 7
+5 0 9 3
+1 3 9 4
+5 -1 5 7
+-1 5 9 5
+0 1 9 1
+6 3 6 3
+3 2 7 5` },
+    { name: 'Отрицательные и дробные координаты', text:
+`# Окно в отрицательной области, вещественные координаты
+8
+-12 -3 4 6
+-9.5 -8 -1 2.5
+-14 -1 -2 -1
+-6 -9 -6 3
+-3 -6 6 -6
+-11 -7 -11 -7
+-1 -5 3 1
+-15 4 2 -10
+-10 -6 -2 2` },
+  ],
+  poly: [
+    { name: 'Шестиугольник, частично видимый', text:
+`# k — число многоугольников; для каждого: n, затем n строк "x y"
+# последняя строка — окно Xmin Ymin Xmax Ymax
+1
+6
+1 3
+4 0
+8 1
+10 4
+7 8
+3 7
+2 1 8 6` },
+    { name: 'Разные случаи расположения', text:
+`# частично видимый, окно внутри многоугольника,
+# многоугольник внутри окна, невидимый, касание границы
+5
+4
+1 1
+5 -2
+9 2
+5 5
+4
+-2 -3
+12 -3
+12 10
+-2 10
+3
+4 3
+6 3
+5 4.5
+3
+10 7
+13 7
+11.5 9
+3
+8 3
+11 1
+11 5
+2 0 8 6` },
+  ],
+};
+
+const FORMAT = {
+  seg: `n                  — число отрезков
+X1 Y1 X2 Y2        — n строк, концы отрезков
+Xmin Ymin Xmax Ymax — отсекающее окно`,
+  poly: `k                  — число многоугольников
+n                  — число вершин, затем
+x y                — n строк, вершины по порядку
+…                  (повторить для каждого)
+Xmin Ymin Xmax Ymax — отсекающее окно`,
+};
+
+/* =====================================================================
+ *  4. ВИД: система координат, масштаб, сдвиг
+ * ===================================================================== */
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const MIN_SCALE = 0.5, MAX_SCALE = 400;
+const view = { scale: 40, ox: 0, oy: 0 };   // scale — px на единицу; (ox, oy) — экранное положение (0, 0)
+let cssW = 0, cssH = 0, viewReady = false;
+
+const toScreen = (x, y) => [view.ox + x * view.scale, view.oy - y * view.scale];
+const toWorld  = (sx, sy) => [(sx - view.ox) / view.scale, (view.oy - sy) / view.scale];
+
+// Логарифмический ползунок масштаба
+const scaleToSlider = s => Math.round(100 * Math.log(s / MIN_SCALE) / Math.log(MAX_SCALE / MIN_SCALE));
+const sliderToScale = v => MIN_SCALE * Math.pow(MAX_SCALE / MIN_SCALE, v / 100);
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const pw = cssW, ph = cssH;
+  cssW = rect.width; cssH = rect.height;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (viewReady) { view.ox += (cssW - pw) / 2; view.oy += (cssH - ph) / 2; }
+  if (needFit) fitView(); else redraw();
+}
+
+function setScale(s, ax = cssW / 2, ay = cssH / 2) {
+  s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+  const [wx, wy] = toWorld(ax, ay);
+  view.scale = s;
+  view.ox = ax - wx * s;
+  view.oy = ay + wy * s;
+  $('zoom').value = scaleToSlider(s);
+  $('zoomLabel').textContent = `${s < 10 ? s.toFixed(1) : Math.round(s)} px/ед.`;
+  redraw();
+}
+
+// «Красивый» шаг: 1, 2, 5 · 10^k, не меньше minPx экранных пикселей
+function niceStep(minPx) {
+  const raw = minPx / view.scale;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+
+const fmtNum = v => {
+  const r = Math.round(v * 1e6) / 1e6;
+  return Number.isInteger(r) ? String(r) : String(r);
+};
+
+/* =====================================================================
+ *  5. СОСТОЯНИЕ И ОТРИСОВКА
+ * ===================================================================== */
+
+let mode = 'seg';
+let data = null;          // { win, segs, results } или { win, polys, results }
+let selected = -1;        // выделенный отрезок / многоугольник
+
+const COLORS = {
+  window: '#1e88e5', windowFill: 'rgba(30,136,229,.07)',
+  source: '#e53935', visible: '#2e7d32', visibleFill: 'rgba(46,125,50,.22)',
+  point: '#ff8f00', selected: '#6a1b9a',
+};
+
+function redraw() {
+  if (!cssW) return;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, cssW, cssH);
+  drawGrid();
+  if (data) {
+    drawWindow(data.win);
+    if (mode === 'seg') drawSegments(); else drawPolygons();
+  }
+}
+
+function drawGrid() {
+  const [wx0, wy1] = toWorld(0, 0);
+  const [wx1, wy0] = toWorld(cssW, cssH);
+  const grid = niceStep(18);
+  const lbl = niceStep(60);
+
+  ctx.strokeStyle = '#eceef1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = Math.ceil(wx0 / grid) * grid; x <= wx1; x += grid) {
+    const sx = Math.round(toScreen(x, 0)[0]) + 0.5;
+    ctx.moveTo(sx, 0); ctx.lineTo(sx, cssH);
+  }
+  for (let y = Math.ceil(wy0 / grid) * grid; y <= wy1; y += grid) {
+    const sy = Math.round(toScreen(0, y)[1]) + 0.5;
+    ctx.moveTo(0, sy); ctx.lineTo(cssW, sy);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#d5d9de';
+  ctx.beginPath();
+  for (let x = Math.ceil(wx0 / lbl) * lbl; x <= wx1; x += lbl) {
+    const sx = Math.round(toScreen(x, 0)[0]) + 0.5;
+    ctx.moveTo(sx, 0); ctx.lineTo(sx, cssH);
+  }
+  for (let y = Math.ceil(wy0 / lbl) * lbl; y <= wy1; y += lbl) {
+    const sy = Math.round(toScreen(0, y)[1]) + 0.5;
+    ctx.moveTo(0, sy); ctx.lineTo(cssW, sy);
+  }
+  ctx.stroke();
+
+  // Оси (если начало координат за экраном — подписи прижимаются к краю)
+  const ax = Math.min(Math.max(view.oy, 0), cssH);
+  const ay = Math.min(Math.max(view.ox, 0), cssW);
+  ctx.strokeStyle = '#333';
+  ctx.fillStyle = '#333';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (view.oy >= 0 && view.oy <= cssH) { ctx.moveTo(0, view.oy); ctx.lineTo(cssW, view.oy); }
+  if (view.ox >= 0 && view.ox <= cssW) { ctx.moveTo(view.ox, 0); ctx.lineTo(view.ox, cssH); }
+  ctx.stroke();
+  if (view.oy >= 0 && view.oy <= cssH) {
+    ctx.beginPath(); ctx.moveTo(cssW - 2, view.oy); ctx.lineTo(cssW - 12, view.oy - 5); ctx.lineTo(cssW - 12, view.oy + 5); ctx.fill();
+  }
+  if (view.ox >= 0 && view.ox <= cssW) {
+    ctx.beginPath(); ctx.moveTo(view.ox, 2); ctx.lineTo(view.ox - 5, 12); ctx.lineTo(view.ox + 5, 12); ctx.fill();
+  }
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText('X', cssW - 6, Math.min(Math.max(ax - 8, 16), cssH - 4));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('Y', Math.min(Math.max(ay + 10, 4), cssW - 16), 4);
+
+  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillStyle = '#5f6368';
+  ctx.lineWidth = 1;
+  const ly = Math.min(Math.max(ax + 6, 2), cssH - 16);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = Math.ceil(wx0 / lbl) * lbl; x <= wx1; x += lbl) {
+    if (Math.abs(x) < lbl / 2) continue;
+    const sx = toScreen(x, 0)[0];
+    ctx.beginPath(); ctx.moveTo(sx, ax - 4); ctx.lineTo(sx, ax + 4); ctx.stroke();
+    ctx.fillText(fmtNum(x), sx, ly);
+  }
+  const lx = Math.min(Math.max(ay - 6, 34), cssW - 4);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(wy0 / lbl) * lbl; y <= wy1; y += lbl) {
+    if (Math.abs(y) < lbl / 2) continue;
+    const sy = toScreen(0, y)[1];
+    ctx.beginPath(); ctx.moveTo(ay - 4, sy); ctx.lineTo(ay + 4, sy); ctx.stroke();
+    ctx.fillText(fmtNum(y), lx, sy);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('0', ay - 5, ax + 5);
+}
+
+function drawWindow(w) {
+  const [x0, y0] = toScreen(w.xmin, w.ymax);
+  const [x1, y1] = toScreen(w.xmax, w.ymin);
+  ctx.fillStyle = COLORS.windowFill;
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = COLORS.window;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([]);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillStyle = COLORS.window;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText(`(${fmtNum(w.xmin)}, ${fmtNum(w.ymin)})`, x0 + 3, y1 + 3);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText(`(${fmtNum(w.xmax)}, ${fmtNum(w.ymax)})`, x1 - 3, y0 - 3);
+}
+
+function line(a, b, color, width, dash = []) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(...toScreen(a[0], a[1]));
+  ctx.lineTo(...toScreen(b[0], b[1]));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function dot(p, color, r = 4) {
+  const [sx, sy] = toScreen(p[0], p[1]);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+}
+
+function label(p, text, color) {
+  const [sx, sy] = toScreen(p[0], p[1]);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+  ctx.strokeText(text, sx + 5, sy - 3);
+  ctx.fillStyle = color;
+  ctx.fillText(text, sx + 5, sy - 3);
+}
+
+function drawSegments() {
+  const show = { src: $('optSource').checked, vis: $('optVisible').checked, pts: $('optPoints').checked, lbl: $('optLabels').checked };
+  data.segs.forEach((s, i) => {
+    const sel = i === selected;
+    const a = [s[0], s[1]], b = [s[2], s[3]];
+    if (show.src) {
+      line(a, b, sel ? COLORS.selected : COLORS.source, sel ? 2 : 1.5, [6, 4]);
+      dot(a, sel ? COLORS.selected : COLORS.source, 3);
+      dot(b, sel ? COLORS.selected : COLORS.source, 3);
+    }
+    const r = data.results[i];
+    if (show.vis && r.visible) {
+      if (samePoint(r.p1, r.p2)) dot(r.p1, COLORS.visible, 5);
+      else line(r.p1, r.p2, sel ? COLORS.selected : COLORS.visible, sel ? 5 : 4);
+    }
+    if (show.pts && r.visible) {
+      if (r.tIn > 0) dot(r.p1, COLORS.point);
+      if (r.tOut < 1) dot(r.p2, COLORS.point);
+    }
+    if (show.lbl) label(a, String(i + 1), sel ? COLORS.selected : '#b71c1c');
+  });
+}
+
+function drawPolygons() {
+  const show = { src: $('optSource').checked, vis: $('optVisible').checked, pts: $('optPoints').checked, lbl: $('optLabels').checked };
+  const stage = +$('stage').value;
+  data.polys.forEach((poly, j) => {
+    const sel = j === selected;
+    if (show.src) {
+      ctx.strokeStyle = sel ? COLORS.selected : COLORS.source;
+      ctx.lineWidth = sel ? 2 : 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      poly.forEach((p, i) => i ? ctx.lineTo(...toScreen(p[0], p[1])) : ctx.moveTo(...toScreen(p[0], p[1])));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (show.lbl) poly.forEach((p, i) => label(p, `${j + 1}.${i + 1}`, sel ? COLORS.selected : '#b71c1c'));
+    }
+    const res = data.results[j].stages[stage].poly;
+    if (show.vis && res.length) {
+      ctx.beginPath();
+      res.forEach((p, i) => i ? ctx.lineTo(...toScreen(p[0], p[1])) : ctx.moveTo(...toScreen(p[0], p[1])));
+      ctx.closePath();
+      ctx.fillStyle = COLORS.visibleFill;
+      ctx.fill();
+      ctx.strokeStyle = sel ? COLORS.selected : COLORS.visible;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      if (res.length === 1) dot(res[0], COLORS.visible, 5);
+    }
+    if (show.pts && res.length) {
+      // Вершины результата, не совпадающие с вершинами исходного многоугольника, — точки пересечения
+      res.forEach(p => { if (!poly.some(q => samePoint(p, q))) dot(p, COLORS.point); });
+    }
+  });
+}
+
+/* =====================================================================
+ *  6. ВЫЧИСЛЕНИЕ И ВЫВОД
+ * ===================================================================== */
+
+const fmt = v => {
+  if (v === null || v === undefined) return '—';
+  if (v === Infinity) return '∞';
+  const r = Math.round(v * 1000) / 1000;
+  return Object.is(r, -0) ? '0' : String(r);
+};
+const pt = p => `(${fmt(p[0])}, ${fmt(p[1])})`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function run(fit = true) {
+  $('error').textContent = '';
+  try {
+    if (mode === 'seg') {
+      const { segs, win } = parseSegments($('input').value);
+      data = { win, segs, results: segs.map(s => liangBarsky(s[0], s[1], s[2], s[3], win)) };
+    } else {
+      const { polys, win } = parsePolygons($('input').value);
+      data = { win, polys, results: polys.map(p => ({ ...sutherlandHodgman(p, win), conv: convexity(p) })) };
+    }
+  } catch (e) {
+    $('error').textContent = '⚠ ' + e.message;
+    return;
+  }
+  selected = -1;
+  if (fit) fitView(); else redraw();
+  showOutput();
+}
+
+let needFit = false;
+function fitView() {
+  if (!data) return;
+  if (cssW < 50 || cssH < 50) { needFit = true; return; }   // холст ещё не получил размер
+  needFit = false;
+  const pts = [[data.win.xmin, data.win.ymin], [data.win.xmax, data.win.ymax]];
+  if (mode === 'seg') data.segs.forEach(s => pts.push([s[0], s[1]], [s[2], s[3]]));
+  else data.polys.forEach(p => pts.push(...p));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
+  const s = Math.min((cssW - 80) / w, (cssH - 60) / h);
+  view.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+  view.ox = cssW / 2 - (x0 + x1) / 2 * view.scale;
+  view.oy = cssH / 2 + (y0 + y1) / 2 * view.scale;
+  viewReady = true;
+  setScale(view.scale);
+}
+
+function statusTag(kind) {
+  return kind === 'vis' ? '<span class="tag vis">видим</span>'
+       : kind === 'part' ? '<span class="tag part">частично</span>'
+       : '<span class="tag inv">невидим</span>';
+}
+
+function showOutput() {
+  if (mode === 'seg') showSegOutput(); else showPolyOutput();
+}
+
+function showSegOutput() {
+  const { win, segs, results } = data;
+  const counts = { vis: 0, part: 0, inv: 0 };
+  const rows = segs.map((s, i) => {
+    const r = results[i];
+    const kind = !r.visible ? 'inv' : (r.tIn === 0 && r.tOut === 1 ? 'vis' : 'part');
+    counts[kind]++;
+    return `<tr data-i="${i}" class="${i === selected ? 'sel' : ''}">
+      <td>${i + 1}</td><td class="l">${pt([s[0], s[1]])} → ${pt([s[2], s[3]])}</td>
+      <td>${fmt(r.tIn)}</td><td>${fmt(r.tOut)}</td>
+      <td class="l">${r.visible ? `${pt(r.p1)} → ${pt(r.p2)}` : '—'}</td>
+      <td class="l">${statusTag(kind)}</td></tr>`;
+  }).join('');
+
+  let detail = '';
+  if (selected >= 0) {
+    const s = segs[selected], r = results[selected];
+    detail = `
+      <h4>Вычисления для отрезка ${selected + 1}</h4>
+      <div class="formula">P₁ = ${pt([s[0], s[1]])},  P₂ = ${pt([s[2], s[3]])},  dx = ${fmt(r.dx)},  dy = ${fmt(r.dy)}
+Окно: xmin = ${fmt(win.xmin)}, ymin = ${fmt(win.ymin)}, xmax = ${fmt(win.xmax)}, ymax = ${fmt(win.ymax)}
+tвх = 0, tвых = 1 (начальные значения)</div>
+      <div class="tableWrap"><table>
+        <thead><tr><th class="l">i, граница</th><th>Sᵢ</th><th>Qᵢ</th><th>tᵢ = Qᵢ/Sᵢ</th><th class="l">тип</th></tr></thead>
+        <tbody>${r.rows.map((x, k) => `<tr><td class="l">${k + 1}, ${esc(x.edge)}</td><td>${fmt(x.S)}</td><td>${fmt(x.Q)}</td><td>${fmt(x.t)}</td><td class="l">${esc(x.kind)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="formula">${r.visible
+        ? `tвх = max(0, t входа) = ${fmt(r.tIn)},  tвых = min(1, t выхода) = ${fmt(r.tOut)}
+tвх ≤ tвых → видимая часть:
+Pвх  = P₁ + tвх·(dx, dy) = ${pt(r.p1)}
+Pвых = P₁ + tвых·(dx, dy) = ${pt(r.p2)}`
+        : esc(r.reason) + '\nОтрезок отбрасывается.'}</div>`;
+  }
+
+  $('output').innerHTML = `
+    <h3>Часть 1. Алгоритм Лианга–Барски</h3>
+    <p>Окно [${fmt(win.xmin)}; ${fmt(win.xmax)}] × [${fmt(win.ymin)}; ${fmt(win.ymax)}], отрезков: ${segs.length}.
+       Полностью видимых: <b>${counts.vis}</b>, частично: <b>${counts.part}</b>, невидимых: <b>${counts.inv}</b>.
+       ${selected < 0 ? 'Нажмите на строку, чтобы увидеть вычисления S, Q, t для отрезка.' : ''}</p>
+    <div class="tableWrap"><table>
+      <thead><tr><th>№</th><th class="l">исходный отрезок</th><th>tвх</th><th>tвых</th><th class="l">видимая часть</th><th class="l">результат</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    ${detail}`;
+  bindRows();
+}
+
+function showPolyOutput() {
+  const { win, polys, results } = data;
+  const stage = +$('stage').value;
+  const rows = polys.map((p, j) => {
+    const r = results[j];
+    const res = r.result;
+    const a0 = polygonArea(p), a1 = res.length >= 3 ? polygonArea(res) : 0;
+    const kind = !res.length ? 'inv' : (Math.abs(a0 - a1) < 1e-9 ? 'vis' : 'part');
+    const conv = r.conv.convex ? 'да' : '<span class="tag inv">нет</span>';
+    return `<tr data-i="${j}" class="${j === selected ? 'sel' : ''}">
+      <td>${j + 1}</td><td>${p.length}</td><td>${conv}</td><td>${res.length}</td>
+      <td>${fmt(a0)}</td><td>${fmt(a1)}</td><td class="l">${statusTag(kind)}${res.length && res.length < 3 ? ' (вырожденный: касание границы)' : ''}</td></tr>`;
+  }).join('');
+  const warn = results.some(r => !r.conv.convex)
+    ? '<p style="color:#c62828">⚠ Есть невыпуклый многоугольник. Алгоритм рассчитан на выпуклые многоугольники: для невыпуклых результат может содержать лишние рёбра вдоль границы окна.</p>' : '';
+
+  const j = selected >= 0 ? selected : 0;
+  const r = results[j];
+  const caseText = ['', '1: S и P внутри → S', '2: S внутри, P снаружи → S, I', '3: S и P снаружи → —', '4: S снаружи, P внутри → I'];
+  const stagesHtml = r.stages.slice(1).map((st, k) => `
+    <h4>Этап ${k + 1}: сторона ${esc(st.side)} — ${st.poly.length} верш.</h4>
+    ${st.rows.length ? `<div class="tableWrap"><table>
+      <thead><tr><th class="l">ребро S → P</th><th>S внутри?</th><th>P внутри?</th><th class="l">случай</th><th class="l">добавлено</th></tr></thead>
+      <tbody>${st.rows.map(x => `<tr><td class="l">${pt(x.S)} → ${pt(x.P)}</td><td>${x.sIn ? 'да' : 'нет'}</td><td>${x.pIn ? 'да' : 'нет'}</td><td class="l">${caseText[x.kase]}</td><td class="l">${x.added.map(pt).join(', ') || '—'}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<p>Многоугольник уже пуст.</p>'}
+    <div class="formula">Результат этапа: ${st.poly.length ? st.poly.map(pt).join(' ') : 'пусто'}</div>`).join('');
+
+  $('output').innerHTML = `
+    <h3>Часть 2. Алгоритм Сазерленда–Ходжмана</h3>
+    <p>Окно [${fmt(win.xmin)}; ${fmt(win.xmax)}] × [${fmt(win.ymin)}; ${fmt(win.ymax)}], многоугольников: ${polys.length}.
+       Ползунок «Этап» над холстом показывает результат после отсечения каждой стороной (сейчас: ${stage === 0 ? 'исходные' : 'после этапа ' + stage}).</p>
+    ${warn}
+    <div class="tableWrap"><table>
+      <thead><tr><th>№</th><th>вершин</th><th>выпуклый</th><th>вершин после</th><th>площадь до</th><th>площадь после</th><th class="l">результат</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <h4>Вычисления для многоугольника ${j + 1}${r.conv.convex ? ` (выпуклый, обход ${r.conv.orientation} стрелки)` : ''}</h4>
+    <div class="formula">Исходные вершины: ${polys[j].map(pt).join(' ')}
+Порядок сторон окна: лево (x ≥ ${fmt(win.xmin)}), право (x ≤ ${fmt(win.xmax)}), низ (y ≥ ${fmt(win.ymin)}), верх (y ≤ ${fmt(win.ymax)}).
+Точка на стороне окна считается внутренней.</div>
+    ${stagesHtml}`;
+  bindRows();
+}
+
+function bindRows() {
+  document.querySelectorAll('#output tbody tr[data-i]').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const i = +tr.dataset.i;
+      selected = selected === i ? -1 : i;
+      redraw();
+      showOutput();
+    });
+  });
+}
+
+/* =====================================================================
+ *  7. ИНТЕРФЕЙС
+ * ===================================================================== */
+
+function setMode(m) {
+  mode = m;
+  $('tabSeg').classList.toggle('active', m === 'seg');
+  $('tabPoly').classList.toggle('active', m === 'poly');
+  $('stageBox').style.display = m === 'poly' ? 'inline-flex' : 'none';
+  $('formatHelp').textContent = FORMAT[m];
+  const sel = $('exampleSelect');
+  sel.innerHTML = '<option value="">— пример входных данных —</option>' +
+    EXAMPLES[m].map((e, i) => `<option value="${i}">${esc(e.name)}</option>`).join('');
+  sel.value = '0';
+  $('input').value = EXAMPLES[m][0].text;
+  $('stage').value = 4;
+  updateStageLabel();
+  run();
+}
+
+function updateStageLabel() {
+  const names = ['исходный', '1 — лево', '2 — право', '3 — низ', '4 — верх (итог)'];
+  $('stageLabel').textContent = names[+$('stage').value];
+}
+
+$('tabSeg').addEventListener('click', () => setMode('seg'));
+$('tabPoly').addEventListener('click', () => setMode('poly'));
+$('exampleSelect').addEventListener('change', e => {
+  if (e.target.value === '') return;
+  $('input').value = EXAMPLES[mode][+e.target.value].text;
+  run();
+});
+$('btnRun').addEventListener('click', () => run());
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) run(); });
+
+$('btnLoad').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => { $('input').value = fr.result; $('exampleSelect').value = ''; run(); };
+  fr.readAsText(f);
+  e.target.value = '';
+});
+$('btnSave').addEventListener('click', () => {
+  const blob = new Blob([$('input').value], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = mode === 'seg' ? 'segments.txt' : 'polygons.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+['optSource', 'optVisible', 'optPoints', 'optLabels'].forEach(id => $(id).addEventListener('change', redraw));
+$('stage').addEventListener('input', () => { updateStageLabel(); redraw(); if (data) showOutput(); });
+$('zoom').addEventListener('input', e => setScale(sliderToScale(+e.target.value)));
+$('zoomIn').addEventListener('click', () => setScale(view.scale * 1.25));
+$('zoomOut').addEventListener('click', () => setScale(view.scale / 1.25));
+$('btnFit').addEventListener('click', fitView);
+
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  drag = { x: e.offsetX, y: e.offsetY, ox: view.ox, oy: view.oy };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('dragging');
+});
+canvas.addEventListener('pointermove', e => {
+  const [wx, wy] = toWorld(e.offsetX, e.offsetY);
+  $('cursorInfo').textContent = `x = ${wx.toFixed(2)}, y = ${wy.toFixed(2)}`;
+  if (!drag) return;
+  view.ox = drag.ox + e.offsetX - drag.x;
+  view.oy = drag.oy + e.offsetY - drag.y;
+  redraw();
+});
+const endDrag = () => { drag = null; canvas.classList.remove('dragging'); };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { $('cursorInfo').textContent = '—'; });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  setScale(view.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.offsetX, e.offsetY);
+}, { passive: false });
+
+new ResizeObserver(resizeCanvas).observe(canvas);
+resizeCanvas();
+setMode('seg');
+</script>
+</body>
+</html>
