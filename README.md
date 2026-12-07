@@ -16,8 +16,6 @@
 | 3 | [Базовые растровые алгоритмы: ЦДА, Брезенхем, Кастла–Питвея, Ву](./lab-03-rasterization) | HTML, CSS, JavaScript (Canvas) |
 | 4 | [Отсечение: Лианг–Барски, Сазерленд–Ходжман](./lab-04-clipping) | HTML, CSS, JavaScript (Canvas) |
 
-По мере выполнения список будет пополняться.
-
 Веб-версии (GitHub Pages):
 [Lab 1](https://m-gavr.github.io/Computer-Graphics-Course/lab-01-color-models/lab-01-color-models.html) ·
 [Lab 3](https://m-gavr.github.io/Computer-Graphics-Course/lab-03-rasterization/lab-03-rasterization.html) ·
@@ -39,6 +37,8 @@ lab-NN-<тема>/
 ├── README.md                    — описание, формулы, запуск
 ├── lab-NN-<тема>.pdf            — текст задания
 ├── lab-NN-<тема>.html | .py     — приложение
+├── requirements.txt             — зависимости Python (Lab 2)
+├── *.jpeg | *.png               — тестовые изображения (Lab 2)
 ├── report-lab-NN-<тема>.tex     — исходник отчёта (LaTeX)
 ├── img/                         — иллюстрации к отчёту
 ├── examples/                    — примеры входных данных (Lab 4)

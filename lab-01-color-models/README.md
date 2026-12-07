@@ -4,6 +4,8 @@
 
 **Вариант:** нечётный (CMYK – RGB – HLS).
 
+**Задание:** [lab-01-color-models.pdf](./lab-01-color-models.pdf) · **Отчёт:** [report-lab-01-color-models.pdf](./report-lab-01-color-models.pdf) (исходник — [report-lab-01-color-models.tex](./report-lab-01-color-models.tex))
+
 ## Теория
 
 Цветовые модели и преобразования разобраны в лекции:

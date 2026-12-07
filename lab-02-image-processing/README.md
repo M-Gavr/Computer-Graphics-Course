@@ -4,6 +4,8 @@
 
 **Вариант:** №5 (построение и эквализация гистограммы + нелинейные фильтры).
 
+**Задание:** [lab-02-image-processing.pdf](./lab-02-image-processing.pdf) · **Отчёт:** [report-lab-02-image-processing.pdf](./report-lab-02-image-processing.pdf) (исходник — [report-lab-02-image-processing.tex](./report-lab-02-image-processing.tex))
+
 ## Теория
 
 Методы, реализованные в этой работе, разобраны в лекциях:
